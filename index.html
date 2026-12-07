@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Curbside</title>
+<meta name="theme-color" content="#f5c38c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Curbside">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --cream: #f7ecd6; --paper: #fbf4e4; --peach: #f5c38c; --ink: #2c2421; --muted: #7a6a5f;
+    --mint: #4fb39c; --mint-deep: #2f8774; --cherry: #d6453d; --cherry-deep: #a93029;
+    --asphalt: #3a3533; --asphalt-2: #423c39; --paint: #eadcbf; --concrete: #d8ccb6; --concrete-edge: #b9ab92;
+    --c0: #d6453d; --c1: #3aa98f; --c2: #e2a92b; --c3: #3f86cf; --c4: #8d62bf; --c5: #ec7a2e;
+    --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+    --display: "Futura-CondensedExtraBold", "Futura Condensed ExtraBold", "Futura", "Avenir Next Condensed", "Trebuchet MS", sans-serif;
+    --body: "Futura", "Avenir Next", "Century Gothic", "Trebuchet MS", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; touch-action: manipulation; overscroll-behavior: none; }
+  body {
+    font-family: var(--body); color: var(--ink);
+    background: linear-gradient(180deg, var(--peach) 0%, #f8d9ad 22%, var(--cream) 52%, var(--cream) 100%);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overflow: hidden;
+  }
+  button { font-family: var(--body); color: inherit; touch-action: manipulation; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; padding: calc(var(--safe-t) + 8px) 12px calc(var(--safe-b) + 10px); }
+  .screen.on { display: flex; }
+
+  /* ---------- Title ---------- */
+  #title { justify-content: center; gap: 18px; }
+  .sign { width: min(88vw, 360px); filter: drop-shadow(0 8px 14px rgba(60, 30, 10, .28)); }
+  .tagline { font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: -6px; }
+  .big-btn {
+    min-width: 210px; padding: 14px 22px; border: 3px solid var(--ink); border-radius: 999px;
+    background: var(--cherry); color: var(--paper); font-family: var(--display); font-size: 24px; letter-spacing: .06em;
+    box-shadow: 0 5px 0 var(--ink); text-transform: uppercase;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .big-btn.alt { background: var(--mint); }
+  .big-btn.plain { background: var(--paper); color: var(--ink); }
+  .row { display: flex; gap: 12px; align-items: center; justify-content: center; }
+  .chip-btn {
+    padding: 9px 16px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper);
+    font-size: 15px; font-weight: 600; box-shadow: 0 3px 0 var(--ink);
+  }
+  .chip-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
+  /* ---------- Levels ---------- */
+  #levels { gap: 10px; }
+  .topbar { width: 100%; max-width: 480px; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  .topbar h2 { margin: 0; font-family: var(--display); font-size: 26px; letter-spacing: .05em; text-transform: uppercase; }
+  .icon-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper);
+    display: grid; place-items: center; font-size: 18px; box-shadow: 0 3px 0 var(--ink); padding: 0;
+  }
+  .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .grid-levels { width: 100%; max-width: 420px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow-y: auto; padding: 6px 4px 20px; }
+  .lvl {
+    aspect-ratio: 1 / 1.08; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-family: var(--display); font-size: 22px; box-shadow: 0 3px 0 var(--ink); position: relative;
+  }
+  .lvl.done { background: #e9f4ee; }
+  .lvl.next { background: var(--mint); color: var(--paper); }
+  .lvl.locked { opacity: .38; box-shadow: none; }
+  .lvl .st { font-size: 11px; letter-spacing: 1px; color: var(--cherry); font-family: var(--body); }
+  .lvl.next .st { color: var(--paper); }
+  .progress-note { font-size: 14px; color: var(--muted); }
+
+  /* ---------- Game ---------- */
+  #game { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .hud { width: 100%; max-width: 480px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hud .mid { text-align: center; line-height: 1.05; }
+  .hud .lotname { font-family: var(--display); font-size: 25px; letter-spacing: .06em; text-transform: uppercase; }
+  .hud .sub { font-size: 12px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .street { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 0; }
+  .queue {
+    height: 46px; display: flex; align-items: flex-end; gap: 1px; padding: 0 6px 2px 42px; position: relative; overflow: hidden;
+    border-bottom: 4px solid var(--concrete-edge); background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(216,204,182,.55) 100%);
+    border-radius: 10px 10px 0 0;
+  }
+  .stop-sign { position: absolute; left: 6px; bottom: 2px; width: 30px; height: 42px; }
+  .rider { width: 24px; height: 34px; flex: 0 0 auto; transition: transform .16s ease, opacity .16s ease; }
+  .rider.boarding { transform: translateY(14px) scale(.6); opacity: 0; }
+  .more { font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 0 8px 4px; white-space: nowrap; }
+  .curb {
+    display: grid; gap: 6px; padding: 8px 6px 8px; background: var(--asphalt-2);
+    border-top: 5px solid var(--cherry); position: relative;
+  }
+  .bay {
+    height: 62px; border: 2px dashed rgba(234, 220, 191, .55); border-top: 0; border-radius: 0 0 8px 8px;
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  .bay .num { position: absolute; bottom: 2px; right: 5px; font-size: 10px; color: rgba(234, 220, 191, .5); font-weight: 700; }
+  .bay-car { width: 92%; max-width: 62px; height: auto; transition: transform .26s ease-in, opacity .26s ease-in; }
+  .bay-car.arrive { animation: arrive .3s ease-out; }
+  .bay-car.leaving { transform: translateY(-40px) scale(.7); opacity: 0; }
+  @keyframes arrive { from { transform: translateY(26px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+  .seats { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; max-width: 56px; }
+  .seat { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid rgba(234, 220, 191, .75); }
+  .seat.f { background: var(--paint); border-color: var(--paint); }
+  .lot-wrap { flex: 1; width: 100%; display: flex; align-items: flex-start; justify-content: center; min-height: 0; padding-top: 4px; }
+  .lot {
+    position: relative; background: var(--asphalt); border-radius: 12px; border: 4px solid var(--concrete);
+    box-shadow: 0 0 0 2px var(--concrete-edge), 0 10px 18px rgba(60, 30, 10, .25); overflow: hidden; touch-action: none;
+  }
+  .lot .lines { position: absolute; inset: 0; }
+  .car { position: absolute; transition: transform .28s ease-in; will-change: transform; }
+  .car svg { width: 100%; height: 100%; display: block; }
+  .car.bump { transition: transform .12s ease-out; }
+  .car.jolt { animation: jolt .28s ease; }
+  @keyframes jolt { 0%,100% { translate: 0 0; } 25% { translate: 2px 0; } 50% { translate: -2px 0; } 75% { translate: 1px 0; } }
+  .car.hint::after {
+    content: ""; position: absolute; inset: -3px; border: 3px solid #fff3c4; border-radius: 12px; animation: pulse .9s ease-in-out infinite;
+    box-shadow: 0 0 12px #ffe27a;
+  }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .car .reveal { animation: reveal .35s ease; }
+  @keyframes reveal { from { transform: scale(.85); opacity: .2; } to { transform: none; opacity: 1; } }
+  .tools { width: 100%; max-width: 480px; display: flex; justify-content: space-around; gap: 10px; padding-top: 4px; }
+  .tool {
+    flex: 1; max-width: 120px; padding: 9px 6px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--paper);
+    font-size: 14px; font-weight: 700; letter-spacing: .04em; box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .tool:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .tool svg { width: 18px; height: 18px; }
+  .tool[disabled] { opacity: .4; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--safe-b) + 84px); transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 999px; font-size: 14px; pointer-events: none;
+    transition: all .2s ease; white-space: nowrap; z-index: 30;
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Overlays ---------- */
+  .veil { position: fixed; inset: 0; background: rgba(44, 36, 33, .62); display: none; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
+  .veil.on { display: flex; }
+  .card {
+    width: min(92vw, 360px); background: var(--paper); border: 3px solid var(--ink); border-radius: 22px; padding: 20px 18px 18px;
+    box-shadow: 0 8px 0 var(--ink); text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center;
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+  .card h3 { margin: 0; font-family: var(--display); font-size: 30px; letter-spacing: .05em; text-transform: uppercase; }
+  .card p { margin: 0; font-size: 15px; line-height: 1.4; color: #4b3f39; }
+  .stars { display: flex; gap: 6px; }
+  .stars svg { width: 42px; height: 42px; }
+  .help-list { text-align: left; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.35; }
+  .help-list div { display: flex; gap: 10px; align-items: flex-start; }
+  .help-list b { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--mint); color: var(--paper); display: grid; place-items: center; font-family: var(--display); font-size: 16px; }
+  .card .small { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Title -->
+<section id="title" class="screen on">
+  <svg class="sign" viewBox="0 0 360 250" aria-label="Curbside">
+    <defs>
+      <linearGradient id="g-sign" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5cc3aa"/><stop offset="1" stop-color="#2f8774"/></linearGradient>
+    </defs>
+    <!-- pole -->
+    <rect x="248" y="150" width="16" height="100" fill="#2c2421"/>
+    <!-- starburst -->
+    <g transform="translate(292 44)">
+      <g stroke="#e2a92b" stroke-width="5" stroke-linecap="round">
+        <line x1="0" y1="-34" x2="0" y2="34"/><line x1="-34" y1="0" x2="34" y2="0"/>
+        <line x1="-24" y1="-24" x2="24" y2="24"/><line x1="-24" y1="24" x2="24" y2="-24"/>
+      </g>
+      <circle r="11" fill="#d6453d" stroke="#2c2421" stroke-width="3"/>
+    </g>
+    <!-- boomerang board -->
+    <path d="M18 70 L300 92 Q318 94 316 112 L308 150 Q305 166 288 166 L40 170 Q24 170 22 154 Z" fill="url(#g-sign)" stroke="#2c2421" stroke-width="5" stroke-linejoin="round"/>
+    <text x="165" y="146" text-anchor="middle" font-family="Futura-CondensedExtraBold, Futura, Trebuchet MS, sans-serif" font-weight="800" font-size="56" fill="#fbf4e4" stroke="#2c2421" stroke-width="2" letter-spacing="2">CURBSIDE</text>
+    <!-- arrow -->
+    <path d="M40 186 L196 186 L196 176 L226 196 L196 216 L196 206 L40 206 Z" fill="#d6453d" stroke="#2c2421" stroke-width="4" stroke-linejoin="round"/>
+    <text x="118" y="202" text-anchor="middle" font-family="Futura, Trebuchet MS, sans-serif" font-weight="700" font-size="13" fill="#fbf4e4" letter-spacing="3">RIDES WAITING</text>
+    <g fill="#e2a92b"><circle cx="56" cy="88" r="4"/><circle cx="96" cy="91" r="4"/><circle cx="136" cy="94" r="4"/><circle cx="176" cy="97" r="4"/><circle cx="216" cy="100" r="4"/><circle cx="256" cy="103" r="4"/></g>
+  </svg>
+  <div class="tagline">a motor-court puzzle</div>
+  <button class="big-btn" id="btnPlay">Play</button>
+  <div class="row">
+    <button class="chip-btn" id="btnLevels">Lots</button>
+    <button class="chip-btn" id="btnHelp">How to play</button>
+    <button class="chip-btn" id="btnSound">Sound: on</button>
+  </div>
+</section>
+
+<!-- Level select -->
+<section id="levels" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="lvBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2>Pick a lot</h2>
+    <div style="width:42px"></div>
+  </div>
+  <div class="progress-note" id="progressNote"></div>
+  <div class="grid-levels" id="levelGrid"></div>
+</section>
+
+<!-- Game -->
+<section id="game" class="screen">
+  <div class="hud">
+    <button class="icon-btn" id="gBack" aria-label="Lots"><svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></g></svg></button>
+    <div class="mid"><div class="lotname" id="lotName">Lot 1</div><div class="sub" id="lotSub">12 riders waiting</div></div>
+    <button class="icon-btn" id="gSound" aria-label="Sound"></button>
+  </div>
+  <div class="street">
+    <div class="queue" id="queue">
+      <svg class="stop-sign" viewBox="0 0 30 42"><rect x="13" y="12" width="4" height="30" fill="#2c2421"/><rect x="2" y="1" width="26" height="16" rx="4" fill="#d6453d" stroke="#2c2421" stroke-width="2"/><text x="15" y="12.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fbf4e4" font-family="Futura, Trebuchet MS, sans-serif">STOP</text></svg>
+    </div>
+    <div class="curb" id="curb"></div>
+  </div>
+  <div class="lot-wrap" id="lotWrap"><div class="lot" id="lot"></div></div>
+  <div class="tools">
+    <button class="tool" id="tUndo"><svg viewBox="0 0 24 24"><path d="M9 7 L4 12 L9 17 M4 12 H14 a6 6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></svg>Undo</button>
+    <button class="tool" id="tHint"><svg viewBox="0 0 24 24"><path d="M12 3 a6 6 0 0 1 3.6 10.8 V17 H8.4 V13.8 A6 6 0 0 1 12 3 Z M9 20 H15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Hint</button>
+    <button class="tool" id="tRestart"><svg viewBox="0 0 24 24"><path d="M20 12 a8 8 0 1 1 -2.4 -5.7 M20 4 V9 H15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Restart</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<div class="veil" id="vWin"><div class="card">
+  <h3 id="winTitle">Lot cleared</h3>
+  <div class="stars" id="winStars"></div>
+  <p id="winNote"></p>
+  <button class="big-btn alt" id="winNext">Next lot</button>
+  <div class="row"><button class="chip-btn" id="winAgain">Replay</button><button class="chip-btn" id="winLots">Lots</button></div>
+</div></div>
+
+<div class="veil" id="vJam"><div class="card">
+  <h3>Curb's full</h3>
+  <p>All five spots are taken and nobody parked there is the next rider's color.</p>
+  <div class="row"><button class="big-btn alt" id="jamUndo" style="min-width:0">Undo</button><button class="big-btn plain" id="jamRestart" style="min-width:0">Restart</button></div>
+</div></div>
+
+<div class="veil" id="vHelp"><div class="card">
+  <h3>How to play</h3>
+  <div class="help-list">
+    <div><b>1</b><span>Tap a car to pull it out. It only drives the way its nose points, and only if nothing is in the way.</span></div>
+    <div><b>2</b><span>It parks at the curb. Riders get in cars of their own color, front of the line first.</span></div>
+    <div><b>3</b><span>Small cars take 4 riders, wagons take 6. A full car drives off and frees its spot.</span></div>
+    <div><b>4</b><span>There are five spots. If they all fill up and the next rider has no car, the lot jams.</span></div>
+    <div><b>5</b><span>Later lots have cars under a tarp. You see the color once its lane is clear.</span></div>
+  </div>
+  <p class="small">Three stars for a clean run. Undo costs a star, a hint costs two.</p>
+  <button class="big-btn alt" id="helpOk">Got it</button>
+</div></div>
+
+<script>
+// Curbside game rules and solver. Pure logic, no DOM. Works in the browser (window.CurbCore) and in Node (require).
+(function (root) {
+  'use strict';
+  const DIRS = { R: [1, 0], L: [-1, 0], D: [0, 1], U: [0, -1] };
+  const SEATS = { 2: 4, 3: 6 };
+
+  function carCells(car) {
+    const horiz = car.dir === 'R' || car.dir === 'L';
+    const out = [];
+    for (let k = 0; k < car.len; k++) out.push(horiz ? [car.x + k, car.y] : [car.x, car.y + k]);
+    return out;
+  }
+  function frontCell(car) {
+    const cs = carCells(car);
+    return (car.dir === 'R' || car.dir === 'D') ? cs[cs.length - 1] : cs[0];
+  }
+  function seatsOf(car) { return SEATS[car.len] || car.len * 2; }
+
+  function occGrid(level, removed) {
+    const g = new Int16Array(level.w * level.h).fill(-1);
+    level.cars.forEach((car, i) => {
+      if (removed[i]) return;
+      for (const [x, y] of carCells(car)) g[y * level.w + x] = i;
+    });
+    return g;
+  }
+  // Cells between the car's nose and the lot edge. Returns index of the first blocking car, or -1 if clear.
+  function blocker(level, occ, i) {
+    const car = level.cars[i];
+    const [dx, dy] = DIRS[car.dir];
+    let [x, y] = frontCell(car);
+    x += dx; y += dy;
+    while (x >= 0 && y >= 0 && x < level.w && y < level.h) {
+      const o = occ[y * level.w + x];
+      if (o !== -1) return o;
+      x += dx; y += dy;
+    }
+    return -1;
+  }
+  // How many open cells the car can roll before hitting the blocker (for the bump animation).
+  function rollRoom(level, occ, i) {
+    const car = level.cars[i];
+    const [dx, dy] = DIRS[car.dir];
+    let [x, y] = frontCell(car);
+    let n = 0;
+    x += dx; y += dy;
+    while (x >= 0 && y >= 0 && x < level.w && y < level.h && occ[y * level.w + x] === -1) { n++; x += dx; y += dy; }
+    return n;
+  }
+  function distToEdge(level, i) {
+    const car = level.cars[i];
+    const [x, y] = frontCell(car);
+    if (car.dir === 'R') return level.w - 1 - x;
+    if (car.dir === 'L') return x;
+    if (car.dir === 'D') return level.h - 1 - y;
+    return y;
+  }
+
+  function initState(level) {
+    return {
+      removed: level.cars.map(() => false),
+      slots: Array(level.bays).fill(null),
+      qi: 0, t: 0, status: 'play'
+    };
+  }
+  function cloneState(s) {
+    return { removed: s.removed.slice(), slots: s.slots.map(x => x && Object.assign({}, x)), qi: s.qi, t: s.t, status: s.status };
+  }
+  function canMove(level, s, i) {
+    if (s.status !== 'play' || s.removed[i]) return false;
+    return blocker(level, occGrid(level, s.removed), i) === -1;
+  }
+  function boardLoop(level, s, events) {
+    const R = level.riders;
+    while (s.qi < R.length) {
+      const color = +R[s.qi];
+      let best = -1;
+      s.slots.forEach((b, k) => {
+        if (b && level.cars[b.car].c === color && b.left > 0 && (best < 0 || b.t < s.slots[best].t)) best = k;
+      });
+      if (best < 0) break;
+      const b = s.slots[best];
+      b.left--; s.qi++;
+      events.push({ type: 'board', slot: best, car: b.car, rider: s.qi - 1, left: b.left });
+      if (b.left === 0) { events.push({ type: 'depart', slot: best, car: b.car }); s.slots[best] = null; }
+    }
+    if (s.qi >= R.length) { s.status = 'win'; events.push({ type: 'win' }); return; }
+    if (s.slots.every(Boolean)) { s.status = 'jam'; events.push({ type: 'jam' }); }
+  }
+  // Tap car i. Returns { state, events, moved }. Never mutates the given state.
+  function tap(level, state, i) {
+    const s = cloneState(state);
+    const events = [];
+    if (s.status !== 'play' || s.removed[i]) return { state: s, events, moved: false };
+    const occ = occGrid(level, s.removed);
+    const blk = blocker(level, occ, i);
+    if (blk !== -1) { events.push({ type: 'bump', car: i, by: blk, room: rollRoom(level, occ, i) }); return { state: s, events, moved: false }; }
+    const slot = s.slots.indexOf(null);
+    if (slot < 0) { events.push({ type: 'full', car: i }); return { state: s, events, moved: false }; }
+    s.removed[i] = true;
+    s.slots[slot] = { car: i, left: seatsOf(level.cars[i]), t: s.t++ };
+    events.push({ type: 'leave', car: i, slot });
+    boardLoop(level, s, events);
+    return { state: s, events, moved: true };
+  }
+
+  // ---------- Solver ----------
+  function key(s) {
+    let k = '';
+    for (let i = 0; i < s.removed.length; i++) k += s.removed[i] ? '1' : '0';
+    k += '|' + s.qi + '|';
+    // slot positions don't change what can happen next, only arrival order and seats left matter
+    const live = s.slots.filter(Boolean).sort((a, b) => a.t - b.t);
+    for (const b of live) k += b.car + ':' + b.left + ',';
+    return k;
+  }
+  // Depth-first search for a winning tap sequence from state s. Returns array of car indexes, or null.
+  function solve(level, start, limit) {
+    limit = limit || 2e6;
+    const dead = new Set();
+    let nodes = 0;
+    const path = [];
+    function rec(s) {
+      if (s.status === 'win') return true;
+      if (s.status !== 'play') return false;
+      if (++nodes > limit) throw new Error('limit');
+      const k = key(s);
+      if (dead.has(k)) return false;
+      const occ = occGrid(level, s.removed);
+      const front = +level.riders[s.qi];
+      const moves = [];
+      for (let i = 0; i < level.cars.length; i++) {
+        if (s.removed[i] || blocker(level, occ, i) !== -1) continue;
+        moves.push(i);
+      }
+      // try cars that match the front rider first, then others
+      moves.sort((a, b) => (level.cars[b].c === front) - (level.cars[a].c === front));
+      for (const i of moves) {
+        const r = tap(level, s, i);
+        if (!r.moved) continue;
+        path.push(i);
+        if (rec(r.state)) return true;
+        path.pop();
+      }
+      dead.add(k);
+      return false;
+    }
+    try {
+      const ok = rec(start);
+      return { solution: ok ? path.slice() : null, nodes };
+    } catch (e) {
+      if (e.message === 'limit') return { solution: null, nodes, gaveUp: true };
+      throw e;
+    }
+  }
+  function hint(level, s) {
+    const r = solve(level, s, 300000);
+    return r.solution && r.solution.length ? r.solution[0] : null;
+  }
+
+  const api = { DIRS, SEATS, carCells, frontCell, seatsOf, occGrid, blocker, rollRoom, distToEdge, initState, cloneState, canMove, tap, solve, hint, key };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CurbCore = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+// Curbside levels. Generated by tools/gen.js, each checked solvable. car = [x, y, length, facing, color, tarped]
+const CURB_LEVELS_RAW = [{"w":4,"h":4,"bays":5,"cars":[[1,1,2,"D",0,0],[0,3,2,"R",0,0],[2,1,2,"D",1,0]],"riders":"000000001111"},{"w":4,"h":5,"bays":5,"cars":[[1,0,2,"R",1,0],[1,1,2,"D",1,0],[1,3,2,"R",0,0],[3,2,2,"D",0,0]],"riders":"0000101001110111"},{"w":5,"h":5,"bays":5,"cars":[[1,3,2,"R",2,0],[4,0,2,"U",0,0],[0,0,3,"L",0,0],[0,2,2,"L",1,0],[0,3,2,"D",2,0],[3,2,2,"U",1,0]],"riders":"20200202111012022002010111"},{"w":5,"h":6,"bays":5,"cars":[[4,2,3,"U",0,0],[1,0,3,"L",2,0],[1,1,2,"L",0,0],[2,4,2,"L",1,0],[0,2,2,"R",1,0],[1,3,2,"R",2,0],[2,2,2,"R",0,0]],"riders":"20012011120220202000202200011110"},{"w":5,"h":6,"bays":5,"cars":[[2,3,2,"L",2,0],[0,0,3,"R",0,0],[1,1,2,"U",0,0],[2,1,2,"D",2,0],[4,1,3,"U",1,0],[2,4,3,"L",1,0],[1,3,2,"D",0,0],[3,0,3,"U",1,0]],"riders":"1001001010000110020010212122121221111111"},{"w":6,"h":6,"bays":5,"cars":[[0,3,2,"D",1,0],[2,3,2,"R",3,0],[1,4,2,"L",2,0],[4,0,2,"L",0,0],[5,4,2,"U",0,0],[1,1,2,"L",2,0],[4,1,2,"L",0,0],[4,3,2,"U",1,0],[1,2,2,"U",3,0]],"riders":"202220000303002113311022230013301131"},{"w":6,"h":7,"bays":5,"cars":[[4,3,2,"D",1,0],[2,1,2,"D",3,0],[1,4,3,"R",0,0],[3,6,2,"R",3,0],[4,2,2,"L",2,0],[0,3,3,"L",1,0],[0,1,2,"U",0,0],[3,0,2,"D",1,0],[1,0,2,"R",0,0],[0,5,2,"U",2,0]],"riders":"00331123312201211110013003010130230220021011"},{"w":6,"h":7,"bays":5,"cars":[[5,1,2,"U",0,0],[0,4,2,"U",0,0],[1,4,3,"U",3,0],[0,1,2,"L",1,0],[0,0,3,"L",1,0],[2,1,3,"U",3,0],[4,3,2,"L",1,0],[2,5,3,"R",2,0],[3,1,2,"D",0,0],[3,6,2,"L",2,0],[3,0,3,"L",2,0]],"riders":"113333133102122012110200200111311210202030332023322222"},{"w":6,"h":7,"bays":5,"cars":[[2,5,2,"D",0,0],[3,4,2,"R",2,0],[3,3,3,"R",1,0],[2,3,2,"D",1,1],[2,1,2,"U",3,1],[0,4,3,"D",2,0],[3,5,2,"D",0,0],[1,3,2,"D",3,0],[1,1,2,"D",0,0],[1,0,3,"L",1,0],[5,4,2,"U",2,0]],"riders":"33311331103133100200102022122102012012100211222211"},{"w":6,"h":7,"bays":5,"cars":[[1,6,3,"L",3,0],[2,3,2,"R",0,1],[5,3,2,"U",1,0],[5,5,2,"U",0,1],[1,5,3,"L",1,0],[1,2,3,"R",2,1],[4,2,3,"U",3,0],[1,0,2,"L",3,0],[3,0,2,"D",0,1],[0,3,2,"R",1,1],[0,1,2,"L",2,0],[0,4,3,"D",2,0]],"riders":"2333233132233023133200323231330211001010122220112021210011"},{"w":6,"h":8,"bays":5,"cars":[[0,4,2,"R",1,1],[1,6,2,"D",1,0],[3,0,2,"U",0,0],[0,2,3,"R",2,1],[5,3,3,"D",0,0],[2,5,2,"U",2,0],[0,3,2,"R",0,0],[5,1,2,"U",4,0],[4,5,2,"U",1,0],[2,3,2,"R",4,1],[0,5,2,"U",3,0],[3,5,2,"D",3,0]],"riders":"0031000101303100411141230212222214114220230033403444"},{"w":6,"h":8,"bays":5,"cars":[[1,5,3,"L",1,0],[5,0,2,"D",4,0],[1,2,2,"D",3,0],[3,0,2,"R",4,1],[4,6,2,"R",2,0],[2,3,2,"L",2,1],[2,7,3,"L",1,0],[0,6,2,"L",0,0],[1,4,2,"L",0,0],[4,1,2,"D",1,0],[2,6,2,"R",0,1],[3,4,3,"L",3,1],[2,2,2,"L",2,0]],"riders":"0011002200022111012132113113312231444314310012303304444222"},{"w":6,"h":8,"bays":5,"cars":[[4,6,2,"U",1,1],[0,5,2,"D",1,0],[2,4,2,"R",4,0],[2,5,3,"U",0,1],[2,0,2,"L",0,0],[3,1,2,"L",3,0],[3,5,3,"D",2,0],[5,3,2,"D",4,1],[2,2,2,"R",2,0],[0,3,2,"R",1,0],[5,0,3,"U",2,0],[4,5,2,"R",3,0],[1,4,2,"D",0,0]],"riders":"2022032303020200223404114121424144400130210301032322112112"},{"w":6,"h":8,"bays":5,"cars":[[0,4,3,"D",2,0],[3,0,2,"L",3,1],[4,3,2,"D",1,1],[3,5,2,"R",2,0],[1,7,2,"L",1,0],[5,4,3,"U",1,0],[2,3,2,"D",3,0],[0,0,2,"U",0,0],[3,3,2,"U",3,0],[3,7,2,"R",0,0],[2,6,3,"L",0,0],[2,1,2,"R",4,0],[3,2,3,"R",4,0],[1,2,2,"R",2,1]],"riders":"4200334000231321400242241400200001222112323310334434114132321111"},{"w":7,"h":8,"bays":5,"cars":[[1,3,2,"R",2,0],[1,4,2,"R",3,1],[5,2,2,"U",1,1],[0,5,3,"D",1,0],[5,1,2,"L",2,1],[0,0,2,"R",1,1],[2,7,2,"R",4,0],[0,3,2,"D",3,0],[2,5,3,"R",3,1],[6,3,3,"D",0,0],[4,2,3,"D",0,0],[0,2,3,"R",4,0],[3,0,2,"R",2,0],[2,0,2,"U",0,0]],"riders":"211242432403433331301033113110013001231113230002004400140402442222"},{"w":7,"h":8,"bays":5,"cars":[[5,5,2,"D",4,1],[6,3,3,"U",2,0],[4,7,3,"L",1,1],[1,4,2,"L",3,0],[0,5,2,"L",4,0],[4,0,3,"L",1,0],[0,1,3,"U",2,0],[2,5,3,"R",0,1],[2,6,2,"D",3,0],[1,1,2,"R",0,0],[2,2,3,"R",1,1],[6,1,2,"U",2,0],[4,4,2,"R",4,1],[1,3,3,"R",0,0],[0,6,2,"U",3,1]],"riders":"31142243311132441302122312230134204422220211114214204114331134300000000000"},{"w":7,"h":8,"bays":5,"cars":[[1,1,2,"D",1,0],[3,1,2,"L",4,1],[2,4,3,"R",2,0],[2,6,3,"L",4,0],[6,1,3,"D",3,0],[5,4,3,"U",3,0],[0,7,2,"R",2,1],[1,5,2,"D",1,1],[0,0,2,"L",2,0],[3,2,2,"D",1,1],[0,4,2,"D",4,0],[4,2,2,"R",0,0],[4,7,3,"R",0,0],[2,1,2,"D",3,0],[0,1,2,"U",0,0]],"riders":"2240402420023400022021310101413414100431400242113121444333422332333333"},{"w":7,"h":8,"bays":5,"cars":[[0,0,2,"U",0,0],[0,3,2,"R",2,1],[0,2,2,"R",0,0],[1,0,3,"L",2,0],[5,1,2,"L",4,0],[4,4,3,"R",1,0],[0,5,2,"U",1,0],[5,5,2,"D",1,0],[0,4,2,"L",2,0],[4,5,2,"D",3,0],[3,7,2,"R",4,0],[4,0,3,"R",3,0],[1,5,3,"R",4,0],[4,3,2,"R",0,0],[6,2,2,"D",0,1],[3,2,2,"D",3,1]],"riders":"000014334210002331404212223331332324140412403434322232204401001100441111"},{"w":7,"h":9,"bays":5,"cars":[[0,1,2,"D",3,0],[4,1,2,"R",1,0],[2,8,3,"L",1,0],[1,5,2,"U",4,0],[1,4,2,"L",2,0],[1,2,2,"L",3,1],[3,5,3,"U",0,0],[4,5,3,"R",4,0],[6,3,2,"U",4,1],[5,7,2,"U",0,0],[3,3,2,"R",0,1],[1,1,3,"L",0,1],[3,2,2,"R",2,0],[6,0,3,"U",3,0],[1,7,2,"U",2,0],[2,0,3,"L",1,0]],"riders":"3104030130244223131121331343043142210020413033000430444041100141112402000222"},{"w":7,"h":9,"bays":5,"cars":[[5,5,2,"U",3,1],[6,4,2,"D",4,1],[2,4,2,"U",2,1],[4,3,2,"U",5,0],[4,6,2,"D",1,0],[1,1,3,"R",0,1],[0,6,3,"D",0,0],[3,2,3,"R",1,1],[4,0,2,"U",4,0],[0,2,2,"L",5,0],[2,2,2,"U",1,0],[3,6,3,"U",4,0],[0,4,2,"L",3,0],[1,5,3,"D",2,0],[5,7,2,"L",3,1],[6,1,2,"U",2,0],[0,0,2,"L",0,0]],"riders":"215311233100505450302444011101201020242221123233131441303352500220354404504444"},{"w":7,"h":9,"bays":5,"cars":[[1,2,3,"L",0,0],[0,1,2,"D",2,1],[5,6,2,"D",3,0],[1,0,2,"L",5,0],[6,2,2,"D",2,1],[5,5,2,"R",1,0],[2,7,2,"R",4,0],[4,1,2,"U",5,0],[3,5,2,"R",3,1],[0,7,2,"R",4,1],[4,0,2,"R",3,0],[2,8,2,"R",0,0],[5,2,2,"U",2,1],[6,6,2,"D",4,0],[2,4,3,"U",1,1],[0,3,3,"R",0,1],[5,4,2,"R",1,0]],"riders":"40313400302213132215454321135115433332044034004240005022401124112511000525"},{"w":7,"h":9,"bays":5,"cars":[[3,4,3,"R",5,0],[3,1,3,"U",0,0],[1,0,2,"R",0,0],[2,6,3,"R",1,0],[0,2,2,"U",3,0],[4,1,2,"R",3,1],[6,1,2,"D",5,1],[6,7,2,"D",0,0],[1,8,3,"L",4,0],[4,0,2,"R",4,0],[5,6,2,"U",4,1],[2,7,2,"L",2,0],[1,5,2,"U",2,1],[2,1,2,"D",2,1],[4,7,2,"U",3,1],[4,5,3,"R",1,0],[5,3,2,"L",5,1],[0,4,3,"D",1,0]],"riders":"345145543351310544041001010514545010450415302523123021222145301150220212254441131333"},{"w":7,"h":9,"bays":5,"cars":[[4,2,2,"R",2,0],[5,5,3,"U",5,0],[3,5,2,"R",0,1],[3,4,2,"L",2,1],[0,3,3,"U",1,1],[0,2,3,"R",3,1],[2,6,3,"L",5,0],[1,1,2,"L",1,0],[6,7,2,"U",1,1],[3,0,3,"R",3,0],[3,1,3,"U",0,1],[0,7,3,"L",3,0],[2,3,3,"D",5,1],[1,8,3,"R",4,0],[5,1,2,"L",2,1],[0,0,3,"L",4,0],[5,3,2,"R",0,0],[1,4,2,"U",4,1]],"riders":"41311554304340505413305402520220013304112230233244145131413311353433344122504400202555555555"},{"w":7,"h":9,"bays":5,"cars":[[1,8,3,"R",1,0],[4,0,2,"U",5,0],[0,5,2,"R",4,1],[4,3,3,"R",1,0],[5,1,2,"R",0,0],[3,4,3,"R",5,0],[0,6,2,"D",3,0],[6,6,3,"U",4,1],[2,5,3,"D",0,0],[0,4,3,"L",2,0],[4,7,2,"R",4,1],[1,2,3,"L",5,0],[0,1,2,"R",2,1],[3,5,3,"R",1,0],[0,0,3,"L",3,0],[3,6,2,"U",0,1],[0,3,3,"R",2,0],[4,2,2,"R",0,0],[1,6,2,"U",3,1]],"riders":"002220102323523151311133515222255115544444151512441151412500515554414220420024040030333003303300"},{"w":7,"h":9,"bays":5,"cars":[[2,2,3,"U",5,0],[5,6,2,"D",2,0],[1,6,3,"L",3,0],[0,2,3,"D",0,0],[3,2,2,"R",0,1],[6,2,2,"U",3,0],[4,7,2,"D",5,0],[1,2,3,"U",4,1],[4,3,2,"U",5,1],[6,5,2,"U",0,1],[3,0,2,"D",4,0],[5,8,2,"R",4,0],[0,5,3,"R",2,1],[6,0,2,"U",3,0],[0,7,2,"L",1,0],[0,0,3,"R",1,0],[5,4,2,"R",1,0],[5,1,3,"U",2,0],[2,7,2,"L",0,0]],"riders":"452414524225251322032311322131010100304430024230403313535351051122123244004451040555054005"},{"w":7,"h":9,"bays":5,"cars":[[6,6,3,"U",4,1],[1,3,2,"U",2,1],[2,6,2,"D",4,1],[0,5,3,"U",0,0],[3,5,2,"L",4,0],[2,2,3,"D",1,0],[4,1,3,"L",5,1],[1,7,2,"U",1,1],[0,1,2,"L",5,0],[1,5,2,"U",3,1],[4,6,2,"R",3,1],[4,4,3,"L",0,1],[5,0,2,"R",1,0],[0,3,2,"U",2,1],[3,1,3,"D",5,1],[0,0,3,"R",0,0],[2,8,2,"L",0,1],[5,2,2,"R",1,0],[4,2,2,"U",3,1],[5,3,2,"R",2,0]],"riders":"0205100552202210151200220113303203101210201141240035453554134143450551441443344304311550050055"},{"w":7,"h":9,"bays":5,"cars":[[1,3,2,"U",1,1],[6,4,3,"U",1,1],[1,1,3,"L",0,1],[0,5,2,"D",2,1],[0,0,3,"L",3,0],[2,5,3,"D",1,0],[5,3,2,"R",3,0],[0,7,2,"R",0,1],[4,2,2,"D",4,1],[0,1,2,"D",3,1],[3,5,3,"L",4,1],[4,7,2,"R",5,0],[4,0,3,"L",5,1],[3,8,2,"R",4,0],[0,8,3,"R",0,1],[4,1,2,"R",2,0],[0,3,2,"D",2,1],[3,6,2,"D",1,0],[1,5,2,"U",5,1],[3,4,3,"R",0,1]],"riders":"415125255415412241355111555330003110010000031130212222003213012020355510511134433300443400444044"},{"w":7,"h":9,"bays":5,"cars":[[0,2,2,"R",2,0],[0,3,3,"R",1,1],[2,8,3,"R",5,1],[1,4,2,"R",5,0],[5,4,2,"R",5,0],[6,1,3,"U",4,0],[1,0,2,"R",3,1],[2,7,3,"L",1,1],[5,0,2,"D",1,1],[0,6,2,"L",2,0],[3,3,2,"R",3,1],[2,6,2,"L",4,1],[2,5,2,"L",0,1],[5,5,2,"L",2,1],[4,5,2,"D",3,1],[1,1,3,"R",2,1],[6,7,2,"D",0,0],[0,0,2,"U",0,0],[1,7,2,"D",0,0],[4,1,2,"D",4,1],[0,4,2,"D",1,1]],"riders":"5500515055440404102205533424301250311055313153435002151411122104040214011133324114132422222222"},{"w":7,"h":9,"bays":5,"cars":[[1,0,2,"L",1,0],[3,5,2,"L",0,0],[2,5,3,"D",0,0],[4,1,2,"R",5,1],[5,6,2,"U",0,1],[0,2,2,"D",0,1],[2,3,2,"L",2,1],[1,5,2,"D",3,0],[0,1,2,"L",1,0],[3,2,3,"L",5,1],[2,1,2,"D",2,1],[6,6,3,"U",3,1],[4,6,2,"D",4,0],[5,0,2,"L",2,1],[5,3,2,"R",4,0],[2,8,3,"L",1,0],[3,0,2,"U",4,0],[0,4,2,"R",1,1],[3,6,2,"U",3,1],[5,4,2,"R",5,0],[6,1,2,"U",2,1]],"riders":"11455514511441434114111411142144421235322112255503220022300022503032022005350300000033555333"},{"w":7,"h":9,"bays":5,"cars":[[6,2,2,"D",5,1],[3,3,3,"D",0,1],[5,6,2,"R",3,0],[1,8,2,"L",4,0],[2,7,3,"L",4,0],[0,3,3,"L",1,0],[5,0,3,"D",5,0],[4,1,3,"D",3,1],[5,7,2,"L",3,0],[2,6,2,"L",3,1],[1,5,3,"U",4,1],[1,0,3,"L",1,0],[5,4,2,"R",0,0],[2,2,2,"L",1,1],[0,7,2,"D",2,0],[0,1,2,"U",2,0],[3,8,2,"L",2,1],[0,5,2,"U",0,1],[4,5,2,"R",1,0],[0,4,2,"L",0,0],[2,4,2,"U",2,1],[2,1,2,"R",5,1]],"riders":"120221200011110000044004034343333412314132444424323155455454541333321335521122350315155222151251100000"}];
+const CURB_LEVELS = CURB_LEVELS_RAW.map(l => ({ w: l.w, h: l.h, bays: l.bays, riders: l.riders, cars: l.cars.map(([x, y, len, dir, c, tarp]) => ({ x, y, len, dir, c, tarp: !!tarp })) }));
+if (typeof module === 'object' && module.exports) module.exports = CURB_LEVELS;
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const C = window.CurbCore;
+  const LV = CURB_LEVELS;
+  const $ = id => document.getElementById(id);
+  const COLORS = ['#d6453d', '#3aa98f', '#e2a92b', '#3f86cf', '#8d62bf', '#ec7a2e'];
+  const DARK = ['#9c2c26', '#24786a', '#a8781a', '#2a5f98', '#603f8c', '#b0531b'];
+  const NAMES = ['Cherry', 'Mint', 'Mustard', 'Sky', 'Lilac', 'Tangerine'];
+  const KEY = 'curbside.v1';
+  const T = window.__curbTest = { fast: false };
+  const wait = ms => new Promise(r => setTimeout(r, T.fast ? 0 : ms));
+
+  // ---------- Save ----------
+  let save = { stars: {}, sound: true, seenHelp: false, cur: null };
+  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+  const beaten = i => (save.stars[i] || 0) > 0;
+  const unlocked = i => i === 0 || beaten(i - 1) || beaten(i);
+  const firstOpen = () => { for (let i = 0; i < LV.length; i++) if (!beaten(i)) return i; return LV.length - 1; };
+
+  // ---------- Sound (made on the fly, no files) ----------
+  let ac = null;
+  function audio() {
+    if (!save.sound) return null;
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  function tone(freq, dur, type, vol, delay, slide) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  const sfx = {
+    go() { tone(180, .18, 'triangle', .14, 0, 320); },
+    honk() { tone(392, .13, 'square', .05); tone(330, .16, 'square', .05, .14); },
+    board(n) { tone(660 + (n % 6) * 55, .07, 'sine', .08); },
+    depart() { tone(240, .3, 'sawtooth', .035, 0, 90); },
+    win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, .2, 'triangle', .12, i * .11)); },
+    jam() { tone(150, .45, 'sawtooth', .06, 0, 90); },
+    tap() { tone(880, .03, 'sine', .04); }
+  };
+
+  // ---------- Drawing ----------
+  const SHAPES = [
+    'M0,-9 A9,9 0 1 1 0,9 A9,9 0 1 1 0,-9 Z',
+    'M0,-10 L9.5,7 L-9.5,7 Z',
+    'M-8,-8 H8 V8 H-8 Z',
+    'M0,-11 L9,0 L0,11 L-9,0 Z',
+    'M0,-11 L2.6,-3.5 L10.5,-3.4 L4.2,1.4 L6.5,9 L0,4.4 L-6.5,9 L-4.2,1.4 L-10.5,-3.4 L-2.6,-3.5 Z',
+    'M-3,-10 H3 V-3 H10 V3 H3 V10 H-3 V3 H-10 V-3 H-3 Z'
+  ];
+  // Top-down car in a horizontal L x 1 box facing right; rotated into place for other headings.
+  function carSVG(car, opts) {
+    opts = opts || {};
+    const L = car.len * 100, col = COLORS[car.c], dk = DARK[car.c];
+    const horiz = car.dir === 'R' || car.dir === 'L';
+    const vb = horiz ? `0 0 ${L} 100` : `0 0 100 ${L}`;
+    const tf = { R: '', L: `rotate(180 ${L / 2} 50)`, D: 'translate(100 0) rotate(90)', U: `translate(0 ${L}) rotate(-90)` }[car.dir];
+    let body;
+    if (opts.tarp) {
+      body = `
+        <rect x="5" y="9" width="${L - 10}" height="82" rx="26" fill="#cbb490" stroke="#6b5a45" stroke-width="5"/>
+        <path d="M${L * .22} 12 Q${L * .26} 50 ${L * .2} 88 M${L * .78} 12 Q${L * .74} 50 ${L * .8} 88" stroke="#8a7458" stroke-width="4" fill="none"/>
+        <path d="M18 50 H${L - 18}" stroke="#a58d6b" stroke-width="3" stroke-dasharray="10 9"/>
+        <circle cx="${L / 2}" cy="50" r="24" fill="#e7d8bc" stroke="#6b5a45" stroke-width="4"/>
+        <text x="${L / 2}" y="51" transform="rotate(${{ R: 0, L: 180, D: -90, U: 90 }[car.dir]} ${L / 2} 50)" text-anchor="middle" dominant-baseline="central" font-family="Futura, Trebuchet MS, sans-serif" font-weight="800" font-size="34" fill="#6b5a45">?</text>`;
+    } else {
+      const wag = car.len === 3;
+      body = `
+        <rect x="7" y="14" width="${L - 12}" height="76" rx="24" fill="rgba(0,0,0,.28)"/>
+        <path d="M14 22 L2 14 L8 34 Z M14 78 L2 86 L8 66 Z" fill="${dk}"/>
+        <rect x="4" y="10" width="${L - 10}" height="80" rx="25" fill="${col}" stroke="${dk}" stroke-width="4"/>
+        ${wag ? `<rect x="22" y="13" width="${L - 92}" height="9" rx="4" fill="#f3e3c0" opacity=".9"/><rect x="22" y="78" width="${L - 92}" height="9" rx="4" fill="#f3e3c0" opacity=".9"/>` : ''}
+        <rect x="${L - 14}" y="18" width="9" height="64" rx="4" fill="#e9e4da" stroke="${dk}" stroke-width="2"/>
+        <path d="M${L - 52} 22 Q${L - 30} 50 ${L - 52} 78 L${L - 64} 72 Q${L - 50} 50 ${L - 64} 28 Z" fill="#2f3d47"/>
+        <path d="M${L - 56} 30 Q${L - 50} 40 ${L - 54} 46" stroke="#9fc2d6" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="26" y="24" width="${L - 96}" height="52" rx="16" fill="rgba(255,255,255,.2)"/>
+        <path d="M24 30 Q14 50 24 70 L30 66 Q24 50 30 34 Z" fill="#2f3d47" opacity=".85"/>
+        <circle cx="${L - 12}" cy="22" r="7" fill="#fff6c8" stroke="${dk}" stroke-width="2"/>
+        <circle cx="${L - 12}" cy="78" r="7" fill="#fff6c8" stroke="${dk}" stroke-width="2"/>
+        <path d="M${L - 88} 40 L${L - 76} 50 L${L - 88} 60" stroke="rgba(255,248,230,.7)" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="translate(${(26 + L - 70) / 2 - 4} 50) rotate(${{ R: 0, L: 180, D: -90, U: 90 }[car.dir]})"><path d="${SHAPES[car.c]}" fill="#fbf4e4" stroke="${dk}" stroke-width="2" transform="scale(1.35)"/></g>`;
+    }
+    return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g transform="${tf}">${body}</g></svg>`;
+  }
+  function riderSVG(c) {
+    return `<svg class="rider" viewBox="0 0 24 34" data-c="${c}"><ellipse cx="12" cy="32" rx="8" ry="2" fill="rgba(0,0,0,.18)"/>
+      <path d="M4 31 Q4 15 12 15 Q20 15 20 31 Z" fill="${COLORS[c]}" stroke="#2c2421" stroke-width="1.6"/>
+      <g transform="translate(12 23.5) scale(.42)"><path d="${SHAPES[c]}" fill="#fbf4e4"/></g>
+      <circle cx="12" cy="10" r="5.2" fill="#f3e4cf" stroke="#2c2421" stroke-width="1.6"/>
+      <path d="M5.8 6.8 H18.2 M8 6.8 Q8 1.6 12 1.6 Q16 1.6 16 6.8" fill="#2c2421" stroke="#2c2421" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+  function starSVG(on) {
+    return `<svg viewBox="-12 -12 24 24"><path d="${SHAPES[4]}" fill="${on ? '#e2a92b' : '#e8dcc5'}" stroke="#2c2421" stroke-width="1.6"/></svg>`;
+  }
+  function soundIcon() {
+    return save.sound
+      ? '<svg viewBox="0 0 24 24"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor"/><path d="M16 9 Q18.5 12 16 15 M18.5 6.5 Q23 12 18.5 17.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor"/><path d="M16 9 L22 15 M22 9 L16 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  }
+
+  // ---------- Screens ----------
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+  function veil(id, on) { $(id).classList.toggle('on', on); }
+  let toastTimer;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1900); }
+  function refreshSound() { $('btnSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off'); $('gSound').innerHTML = soundIcon(); }
+  function toggleSound() { save.sound = !save.sound; persist(); refreshSound(); if (save.sound) sfx.tap(); }
+
+  function buildLevels() {
+    const g = $('levelGrid'); g.innerHTML = '';
+    const next = firstOpen();
+    let total = 0;
+    LV.forEach((_, i) => {
+      const b = document.createElement('button');
+      const st = save.stars[i] || 0; total += st;
+      b.className = 'lvl' + (st ? ' done' : '') + (!unlocked(i) ? ' locked' : '') + (i === next && !st ? ' next' : '');
+      b.innerHTML = `${i + 1}<span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`;
+      b.addEventListener('click', () => { if (unlocked(i)) startLevel(i); else toast('Clear lot ' + i + ' first'); });
+      g.appendChild(b);
+    });
+    $('progressNote').textContent = `${total} of ${LV.length * 3} stars`;
+  }
+
+  // ---------- Game state ----------
+  let li = 0, level = null, state = null, hist = [], usedUndo = false, usedHint = false;
+  let D = null;            // what the screen currently shows (catches up to `state` while events play)
+  let busy = false, pending = [];
+  let cs = 40;             // cell size in px
+  let carEls = [];
+
+  function startLevel(i, fresh) {
+    li = i; level = LV[i];
+    const cur = save.cur;
+    if (!fresh && cur && cur.li === i && cur.state && cur.state.status === 'play') {
+      state = cur.state; hist = cur.hist || []; usedUndo = !!cur.usedUndo; usedHint = !!cur.usedHint;
+    } else {
+      state = C.initState(level); hist = []; usedUndo = false; usedHint = false;
+    }
+    D = C.cloneState(state); busy = false; pending = [];
+    show('game'); veil('vWin', false); veil('vJam', false);
+    $('lotName').textContent = 'Lot ' + (i + 1);
+    layout(); renderAll();
+    saveCur();
+    if (i === 0 && !save.seenHelp) { save.seenHelp = true; persist(); veil('vHelp', true); }
+  }
+  function saveCur() {
+    save.cur = state && state.status === 'play' ? { li, state, hist: hist.slice(-80), usedUndo, usedHint } : null;
+    persist();
+  }
+
+  function layout() {
+    const curb = $('curb');
+    curb.style.gridTemplateColumns = `repeat(${level.bays}, 1fr)`;
+    const wrap = $('lotWrap');
+    const availW = Math.min(window.innerWidth, 480) - 24;
+    const availH = Math.max(160, wrap.clientHeight - 14);
+    cs = Math.floor(Math.min(availW / level.w, availH / level.h, 62));
+    if (!isFinite(cs) || cs < 20) cs = 36;
+    const lot = $('lot');
+    lot.style.width = cs * level.w + 8 + 'px';
+    lot.style.height = cs * level.h + 8 + 'px';
+  }
+
+  function renderAll() {
+    renderLot(); renderCurb(); renderQueue();
+  }
+  function isTarped(i, occ) {
+    return level.cars[i].tarp && C.blocker(level, occ, i) !== -1;
+  }
+  function renderLot() {
+    const lot = $('lot'); lot.innerHTML = '';
+    // painted stall lines
+    const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    lines.setAttribute('class', 'lines');
+    lines.setAttribute('viewBox', `0 0 ${level.w * cs} ${level.h * cs}`);
+    lines.setAttribute('width', level.w * cs); lines.setAttribute('height', level.h * cs);
+    let p = '';
+    for (let x = 1; x < level.w; x++) p += `<line x1="${x * cs}" y1="0" x2="${x * cs}" y2="${level.h * cs}" stroke="rgba(234,220,191,.14)" stroke-width="1.5" stroke-dasharray="${cs * .3} ${cs * .2}"/>`;
+    for (let y = 1; y < level.h; y++) p += `<line x1="0" y1="${y * cs}" x2="${level.w * cs}" y2="${y * cs}" stroke="rgba(234,220,191,.14)" stroke-width="1.5" stroke-dasharray="${cs * .3} ${cs * .2}"/>`;
+    for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) if ((x * 7 + y * 13) % 5 === 0) p += `<circle cx="${x * cs + cs * .3}" cy="${y * cs + cs * .7}" r="${cs * .06}" fill="rgba(0,0,0,.18)"/>`;
+    lines.innerHTML = p;
+    lines.style.left = '0'; lines.style.top = '0';
+    lot.appendChild(lines);
+    const occ = C.occGrid(level, D.removed);
+    carEls = level.cars.map((car, i) => {
+      if (D.removed[i]) return null;
+      const el = document.createElement('div');
+      el.className = 'car';
+      el.dataset.i = i;
+      const horiz = car.dir === 'R' || car.dir === 'L';
+      const pad = Math.max(1, cs * 0.04);
+      el.style.left = car.x * cs + pad + 'px';
+      el.style.top = car.y * cs + pad + 'px';
+      el.style.width = (horiz ? car.len : 1) * cs - pad * 2 + 'px';
+      el.style.height = (horiz ? 1 : car.len) * cs - pad * 2 + 'px';
+      el.dataset.tarp = isTarped(i, occ) ? '1' : '0';
+      el.innerHTML = carSVG(car, { tarp: el.dataset.tarp === '1' });
+      lot.appendChild(el);
+      return el;
+    });
+  }
+  function refreshTarps(animate) {
+    const occ = C.occGrid(level, D.removed);
+    carEls.forEach((el, i) => {
+      if (!el) return;
+      const t = isTarped(i, occ) ? '1' : '0';
+      if (t !== el.dataset.tarp) {
+        el.dataset.tarp = t;
+        el.innerHTML = carSVG(level.cars[i], { tarp: t === '1' });
+        if (animate && t === '0') el.firstChild.classList.add('reveal');
+      }
+    });
+  }
+  function bayCarSVG(c, len) { return carSVG({ len, dir: 'L', c }, {}).replace('<svg ', '<svg class="bay-car" '); }
+  function renderSlot(k, anim) {
+    const bay = $('curb').children[k];
+    if (!bay) return;
+    const b = D.slots[k];
+    bay.innerHTML = `<span class="num">${k + 1}</span>`;
+    if (!b) return;
+    const car = level.cars[b.car];
+    bay.insertAdjacentHTML('beforeend', bayCarSVG(car.c, car.len));
+    if (anim) bay.querySelector('.bay-car').classList.add('arrive');
+    const total = C.seatsOf(car);
+    let s = '<div class="seats">';
+    for (let j = 0; j < total; j++) s += `<span class="seat${j < total - b.left ? ' f' : ''}"></span>`;
+    bay.insertAdjacentHTML('beforeend', s + '</div>');
+  }
+  function updateSeats(k) {
+    const b = D.slots[k]; if (!b) return;
+    const total = C.seatsOf(level.cars[b.car]);
+    $('curb').children[k].querySelectorAll('.seat').forEach((el, j) => el.classList.toggle('f', j < total - b.left));
+  }
+  function renderCurb() {
+    const curb = $('curb'); curb.innerHTML = '';
+    for (let k = 0; k < level.bays; k++) { const d = document.createElement('div'); d.className = 'bay'; curb.appendChild(d); renderSlot(k); }
+  }
+  function renderQueue() {
+    const q = $('queue');
+    q.querySelectorAll('.rider, .more').forEach(n => n.remove());
+    const room = Math.max(4, Math.floor((q.clientWidth - 48 - 34) / 25)) || 12;
+    const rest = level.riders.slice(D.qi);
+    let html = '';
+    for (let j = 0; j < Math.min(room, rest.length); j++) html += riderSVG(+rest[j]);
+    if (rest.length > room) html += `<span class="more">+${rest.length - room}</span>`;
+    q.insertAdjacentHTML('beforeend', html);
+    const n = rest.length;
+    $('lotSub').textContent = n ? `${n} rider${n === 1 ? '' : 's'} waiting` : 'everyone has a ride';
+  }
+
+  // ---------- Playing events ----------
+  const dirVec = { R: [1, 0], L: [-1, 0], D: [0, 1], U: [0, -1] };
+  async function play(events) {
+    busy = true;
+    let boarded = 0;
+    for (const ev of events) {
+      if (ev.type === 'bump') {
+        const el = carEls[ev.car], car = level.cars[ev.car];
+        const [dx, dy] = dirVec[car.dir];
+        const d = ev.room * cs + cs * 0.16;
+        sfx.honk();
+        el.classList.add('bump');
+        el.style.transform = `translate(${dx * d}px, ${dy * d}px)`;
+        await wait(130);
+        el.style.transform = '';
+        const blk = carEls[ev.by];
+        if (blk) { blk.classList.remove('jolt'); void blk.offsetWidth; blk.classList.add('jolt'); }
+        await wait(130);
+        el.classList.remove('bump');
+      } else if (ev.type === 'leave') {
+        const el = carEls[ev.car], car = level.cars[ev.car];
+        const [dx, dy] = dirVec[car.dir];
+        const d = (C.distToEdge(level, ev.car) + car.len + 1) * cs;
+        sfx.go();
+        el.classList.remove('hint');
+        el.style.transform = `translate(${dx * d}px, ${dy * d}px)`;
+        D.removed[ev.car] = true;
+        D.slots[ev.slot] = { car: ev.car, left: C.seatsOf(car), t: D.t++ };
+        refreshTarps(true);
+        await wait(240);
+        el.remove(); carEls[ev.car] = null;
+        renderSlot(ev.slot, true);
+        await wait(140);
+      } else if (ev.type === 'board') {
+        const first = $('queue').querySelector('.rider');
+        if (first) first.classList.add('boarding');
+        sfx.board(boarded++);
+        await wait(70);
+        D.qi++; D.slots[ev.slot].left = ev.left;
+        renderQueue(); updateSeats(ev.slot);
+      } else if (ev.type === 'depart') {
+        await wait(90);
+        const bc = $('curb').children[ev.slot].querySelector('.bay-car');
+        if (bc) bc.classList.add('leaving');
+        sfx.depart();
+        await wait(240);
+        D.slots[ev.slot] = null; renderSlot(ev.slot);
+      } else if (ev.type === 'win') {
+        await wait(260); win();
+      } else if (ev.type === 'jam') {
+        await wait(260); sfx.jam(); veil('vJam', true);
+      }
+    }
+    busy = false;
+    if (pending.length) { const i = pending.shift(); tapCar(i); }
+  }
+
+  function tapCar(i) {
+    if (!level || state.status !== 'play') return;
+    if (busy) { if (pending.length < 2) pending.push(i); return; }
+    clearHint();
+    const r = C.tap(level, state, i);
+    if (r.moved) { hist.push(C.cloneState(state)); state = r.state; saveCur(); }
+    return play(r.events);
+  }
+  function clearHint() { document.querySelectorAll('.car.hint').forEach(e => e.classList.remove('hint')); }
+
+  function win() {
+    const stars = usedHint ? 1 : usedUndo ? 2 : 3;
+    save.stars[li] = Math.max(save.stars[li] || 0, stars);
+    save.cur = null; persist();
+    sfx.win();
+    $('winStars').innerHTML = [0, 1, 2].map(k => starSVG(k < stars)).join('');
+    const last = li === LV.length - 1;
+    $('winTitle').textContent = last ? 'All lots cleared' : 'Lot cleared';
+    $('winNote').textContent = last ? 'Every rider in town got home. Go back for any stars you missed.'
+      : stars === 3 ? 'Clean run. Every rider got a ride.' : stars === 2 ? 'Cleared with an undo or two.' : 'Cleared with a hint.';
+    $('winNext').style.display = last ? 'none' : '';
+    veil('vWin', true);
+  }
+
+  function undo() {
+    if (busy || !hist.length) { if (!hist.length) toast('Nothing to undo'); return; }
+    state = hist.pop(); usedUndo = true;
+    D = C.cloneState(state); veil('vJam', false);
+    renderAll(); saveCur(); sfx.tap();
+  }
+  function restart() {
+    if (busy) return;
+    startLevel(li, true); sfx.tap();
+  }
+  function hint() {
+    if (busy || state.status !== 'play') return;
+    const h = C.hint(level, state);
+    if (h === null) { toast('No way out from here. Try Undo.'); return; }
+    usedHint = true; saveCur();
+    clearHint();
+    if (carEls[h]) carEls[h].classList.add('hint');
+    toast('Try that one');
+  }
+
+  // ---------- Wiring ----------
+  $('btnPlay').addEventListener('click', () => { const c = save.cur; startLevel(c && LV[c.li] ? c.li : firstOpen()); });
+  $('btnLevels').addEventListener('click', () => { buildLevels(); show('levels'); });
+  $('btnHelp').addEventListener('click', () => veil('vHelp', true));
+  $('btnSound').addEventListener('click', toggleSound);
+  $('gSound').addEventListener('click', toggleSound);
+  $('helpOk').addEventListener('click', () => { save.seenHelp = true; persist(); veil('vHelp', false); });
+  $('lvBack').addEventListener('click', () => show('title'));
+  $('gBack').addEventListener('click', () => { buildLevels(); show('levels'); });
+  $('tUndo').addEventListener('click', undo);
+  $('tHint').addEventListener('click', hint);
+  $('tRestart').addEventListener('click', restart);
+  $('jamUndo').addEventListener('click', undo);
+  $('jamRestart').addEventListener('click', () => { veil('vJam', false); restart(); });
+  $('winNext').addEventListener('click', () => { veil('vWin', false); startLevel(Math.min(li + 1, LV.length - 1), true); });
+  $('winAgain').addEventListener('click', () => { veil('vWin', false); startLevel(li, true); });
+  $('winLots').addEventListener('click', () => { veil('vWin', false); buildLevels(); show('levels'); });
+  $('lot').addEventListener('pointerdown', e => {
+    const el = e.target.closest && e.target.closest('.car');
+    if (!el) return;
+    e.preventDefault();
+    audio();
+    tapCar(+el.dataset.i);
+  });
+  window.addEventListener('resize', () => { if ($('game').classList.contains('on') && !busy) { layout(); renderAll(); } });
+
+  // No zooming: pinch and double-tap.
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('gesturechange', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  let lastTouch = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTouch < 350 && !(e.target.closest && e.target.closest('button'))) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+  refreshSound();
+  // test hooks
+  Object.assign(T, { startLevel, tapCar, levels: LV, save: () => save, undo, hint, restart });
+  Object.defineProperties(T, { state: { get: () => state }, D: { get: () => D }, busy: { get: () => busy } });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+})();
+</script>
+</body>
+</html>

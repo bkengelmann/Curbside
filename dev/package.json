@@ -1,0 +1,11 @@
+{
+  "name": "curbside-dev",
+  "private": true,
+  "description": "Build and test tools for Curbside",
+  "scripts": {
+    "levels": "node tools/gen.js",
+    "build": "python3 tools/build.py ..",
+    "test": "node test/solve.js && node test/ui.js"
+  },
+  "devDependencies": { "jsdom": "^24.0.0" }
+}
