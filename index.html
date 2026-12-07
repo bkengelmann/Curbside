@@ -580,7 +580,7 @@ if (typeof module === 'object' && module.exports) module.exports = CURB_LEVELS;
     D = C.cloneState(state); busy = false; pending = [];
     show('game'); veil('vWin', false); veil('vJam', false);
     $('lotName').textContent = 'Lot ' + (i + 1);
-    layout(); renderAll();
+    renderCurb(); renderQueue(); layout(); renderLot();
     saveCur();
     if (i === 0 && !save.seenHelp) { save.seenHelp = true; persist(); veil('vHelp', true); }
   }
