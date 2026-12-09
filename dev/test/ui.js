@@ -116,10 +116,11 @@ function page(storage) {
   const S = page({ 'curbside.v1': saved });
   S.click('#btnLevels');
   ok(S.d.querySelectorAll('.lvl.locked').length === 0, 'all lots unlocked after clearing them');
-  ok(S.$('#progressNote').textContent === '90 of 90 stars', 'stars total shows');
+  const NL = S.T.levels.length;
+  ok(S.$('#progressNote').textContent === `${NL * 3} of ${NL * 3} stars`, 'stars total shows');
   const fresh = page();
   fresh.click('#btnLevels');
-  ok(fresh.d.querySelectorAll('.lvl.locked').length === 29, 'new player sees 29 locked lots');
+  ok(fresh.d.querySelectorAll('.lvl.locked').length === NL - 1, 'new player sees all but lot 1 locked');
   // sound toggle persists
   fresh.click('#btnSound');
   ok(JSON.parse(fresh.w.localStorage.getItem('curbside.v1')).sound === false, 'sound off saved');
@@ -134,7 +135,37 @@ function page(storage) {
   const l1 = U.T.levels[1];
   for (const k of C.solve(l1, C.initState(l1)).solution) await U.tap(k);
   ok(U.T.save().stars[1] === 1, 'hint gives one star');
-  ok([Q, R, S, fresh, U].every(x => x.errors.length === 0), 'no script errors in feature checks');
+  // a player who cleared the first 30 lots before lots 31-50 existed keeps every star and gets lot 31 next
+  const old = { stars: {}, sound: true, seenHelp: true, cur: null };
+  for (let k = 0; k < 30; k++) old.stars[k] = k % 3 + 1;
+  const V = page({ 'curbside.v1': JSON.stringify(old) });
+  V.click('#btnLevels');
+  ok(V.$('#progressNote').textContent === `60 of ${NL * 3} stars`, 'old stars all still counted');
+  ok(V.d.querySelectorAll('.lvl.locked').length === NL - 31, 'lot 31 open, later lots locked');
+  ok(V.d.querySelectorAll('.lvl.next').length === 1, 'one lot marked next');
+  const V2 = page({ 'curbside.v1': JSON.stringify(old) });
+  V2.click('#btnPlay');
+  ok(V2.$('#lotName').textContent === 'Lot 31', 'Play goes to lot 31 for an old player');
+  // four-spot curb from lot 41
+  const first4 = V2.T.levels.findIndex(l => l.bays === 4);
+  ok(first4 === 40, 'four-spot curb starts at lot 41');
+  V2.T.startLevel(first4, true);
+  ok(V2.d.querySelectorAll('#curb .bay').length === 4, 'lot 41 draws four spots');
+  ok(V2.$('#toast').classList.contains('on') && /only 4 spots/.test(V2.$('#toast').textContent), 'tight curb note on lot 41');
+  const jl4 = V2.T.levels[first4];
+  guard = 0;
+  while (V2.T.state.status === 'play' && guard++ < 60) {
+    const s = V2.T.state, o = C.occGrid(jl4, s.removed), front = +jl4.riders[s.qi];
+    const f = jl4.cars.map((_, k) => k).filter(k => !s.removed[k] && C.blocker(jl4, o, k) === -1);
+    const bad = f.find(k => jl4.cars[k].c !== front);
+    await V2.tap(bad !== undefined ? bad : f[0]);
+  }
+  ok(V2.T.state.status === 'jam' && /All four spots/.test(V2.$('#jamNote').textContent), 'four-spot jam says four');
+  V2.T.startLevel(30, true);
+  ok(V2.d.querySelectorAll('#curb .bay').length === 5 && /All five|nobody/.test(V2.$('#jamNote').textContent), 'lot 31 has five spots');
+  // hint works from the start of every new lot
+  for (let k = 30; k < NL; k++) ok(C.hint(V2.T.levels[k], C.initState(V2.T.levels[k])) !== null, `hint ready on lot ${k + 1}`);
+  ok([Q, R, S, fresh, U, V, V2].every(x => x.errors.length === 0), 'no script errors in feature checks: ' + [Q, R, S, fresh, U, V, V2].map(x => x.errors.join(' | ')).join(''));
 
   console.log(`${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

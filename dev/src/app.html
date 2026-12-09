@@ -233,7 +233,7 @@
 
 <div class="veil" id="vJam"><div class="card">
   <h3>Curb's full</h3>
-  <p>All five spots are taken and nobody parked there is the next rider's color.</p>
+  <p id="jamNote">All five spots are taken and nobody parked there is the next rider's color.</p>
   <div class="row"><button class="big-btn alt" id="jamUndo" style="min-width:0">Undo</button><button class="big-btn plain" id="jamRestart" style="min-width:0">Restart</button></div>
 </div></div>
 
@@ -243,7 +243,7 @@
     <div><b>1</b><span>Tap a car to pull it out. It only drives the way its nose points, and only if nothing is in the way.</span></div>
     <div><b>2</b><span>It parks at the curb. Riders get in cars of their own color, front of the line first.</span></div>
     <div><b>3</b><span>Small cars take 4 riders, wagons take 6. A full car drives off and frees its spot.</span></div>
-    <div><b>4</b><span>There are five spots. If they all fill up and the next rider has no car, the lot jams.</span></div>
+    <div><b>4</b><span>There are five spots, only four from lot 41 on. If they all fill up and the next rider has no car, the lot jams.</span></div>
     <div><b>5</b><span>Later lots have cars under a tarp. You see the color once its lane is clear.</span></div>
   </div>
   <p class="small">Three stars for a clean run. Undo costs a star, a hint costs two.</p>
@@ -408,6 +408,7 @@
     renderCurb(); renderQueue(); layout(); renderLot();
     saveCur();
     if (i === 0 && !save.seenHelp) { save.seenHelp = true; persist(); veil('vHelp', true); }
+    else if (level.bays < 5 && !beaten(i) && !(LV[i - 1] && LV[i - 1].bays < 5)) toast('Tight curb: only ' + level.bays + ' spots here');
   }
   function saveCur() {
     save.cur = state && state.status === 'play' ? { li, state, hist: hist.slice(-80), usedUndo, usedHint } : null;
@@ -564,7 +565,7 @@
       } else if (ev.type === 'win') {
         await wait(260); win();
       } else if (ev.type === 'jam') {
-        await wait(260); sfx.jam(); veil('vJam', true);
+        await wait(260); sfx.jam(); $('jamNote').textContent = `All ${level.bays === 4 ? 'four' : 'five'} spots are taken and nobody parked there is the next rider's color.`; veil('vJam', true);
       }
     }
     busy = false;

@@ -1,5 +1,5 @@
 // Curbside offline cache. Bump VERSION when the app changes.
-const VERSION = 'curbside-2026-12-07d';
+const VERSION = 'curbside-2026-12-09a';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

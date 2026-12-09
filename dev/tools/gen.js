@@ -45,9 +45,34 @@ const PLAN = [
   [7, 9, 20, 6, 5, 0.4, 0.45, 0.72],
   [7, 9, 21, 6, 5, 0.4, 0.45, 0.75],
   [7, 9, 21, 6, 5, 0.4, 0.5, 0.78],
-  [7, 9, 22, 6, 5, 0.4, 0.5, 0.8]
+  [7, 9, 22, 6, 5, 0.4, 0.5, 0.8],
+  // Lots 31-50 (added Dec 9): denser lots, more tarps, the greedy player jams more often,
+  // and from lot 41 the curb has only four spots (ninth value = bays).
+  [7, 9, 22, 6, 5, 0.4, 0.5, 0.82],
+  [7, 9, 22, 6, 5, 0.45, 0.55, 0.83],
+  [7, 9, 23, 6, 5, 0.4, 0.55, 0.84],
+  [7, 9, 23, 6, 5, 0.45, 0.55, 0.85],
+  [7, 9, 23, 6, 5, 0.45, 0.6, 0.86],
+  [7, 9, 23, 6, 5, 0.45, 0.6, 0.87],
+  [7, 9, 24, 6, 5, 0.4, 0.6, 0.88],
+  [7, 9, 24, 6, 5, 0.45, 0.65, 0.89],
+  [7, 9, 24, 6, 5, 0.45, 0.65, 0.9],
+  [7, 9, 24, 6, 5, 0.45, 0.7, 0.9],
+  [7, 9, 18, 5, 4, 0.4, 0.5, 0.8, 4],
+  [7, 9, 19, 5, 4, 0.4, 0.55, 0.82, 4],
+  [7, 9, 20, 6, 4, 0.4, 0.55, 0.84, 4],
+  [7, 9, 20, 6, 4, 0.45, 0.6, 0.86, 4],
+  [7, 9, 21, 6, 4, 0.45, 0.6, 0.87, 4],
+  [7, 9, 21, 6, 4, 0.45, 0.6, 0.88, 4],
+  [7, 9, 22, 6, 4, 0.45, 0.65, 0.89, 4],
+  [7, 9, 22, 6, 4, 0.45, 0.65, 0.9, 4],
+  [7, 9, 23, 6, 4, 0.45, 0.7, 0.91, 4],
+  [7, 9, 23, 6, 4, 0.45, 0.7, 0.92, 4]
 ];
 const BAYS = 5;
+// Lots already shipped stay exactly as they are, so saved stars keep pointing at the same lots.
+// Pass --all to regenerate everything from scratch.
+const KEEP = process.argv.includes('--all') ? [] : (() => { try { delete require.cache[require.resolve('../src/levels.js')]; return require('../src/levels.js'); } catch (e) { return []; } })();
 
 function placeCars(r, w, h, n, p3) {
   for (let attempt = 0; attempt < 400; attempt++) {
@@ -135,14 +160,14 @@ function greedyJamRate(lvl, trials, r) {
 }
 
 function build(idx, seed) {
-  const [w, h, n, nc, active, p3, tarp] = PLAN[idx];
+  const [w, h, n, nc, active, p3, tarp, , bays = BAYS] = PLAN[idx];
   const r = rng(seed);
   const placed = placeCars(r, w, h, n, p3);
   if (!placed) return null;
   const cars = placed.cars;
   const cols = shuffle(r, cars.map((_, i) => i % nc));
   cars.forEach((c, i) => { c.c = cols[i]; });
-  const lvl = { w, h, bays: BAYS, cars };
+  const lvl = { w, h, bays, cars };
   const order = randomOrder(r, lvl);
   lvl.riders = riders(r, lvl, order, active);
   // tarps: only on cars that start blocked, so each one is a surprise you uncover
@@ -152,6 +177,9 @@ function build(idx, seed) {
   }
   const sol = C.solve(lvl, C.initState(lvl), 400000);
   if (!sol.solution) return null;
+  // the in-game hint searches up to 300k positions; keep lots well inside that from the start
+  if (sol.nodes > 120000) return null;
+  lvl.nodes = sol.nodes;
   lvl.layers = placed.layers;
   return lvl;
 }
@@ -159,6 +187,7 @@ function build(idx, seed) {
 const levels = [];
 let report = '';
 PLAN.forEach((p, idx) => {
+  if (idx < KEEP.length) { const k = KEEP[idx]; levels.push({ w: k.w, h: k.h, bays: k.bays, riders: k.riders, cars: k.cars }); report += `L${idx + 1}: kept\n`; return; }
   const target = p[7];
   let best = null, bestScore = Infinity, bestRate = 0;
   const r = rng(9000 + idx);
@@ -167,13 +196,13 @@ PLAN.forEach((p, idx) => {
     const lvl = build(idx, seed);
     if (!lvl) continue;
     const rate = greedyJamRate(lvl, 160, r);
-    const wantLayers = Math.min(2 + Math.floor(idx / 5), 6);
+    const wantLayers = Math.min(2 + Math.floor(idx / 5), 7);
     const score = Math.abs(rate - target) + 0.08 * Math.max(0, wantLayers - lvl.layers);
     if (score < bestScore) { best = lvl; bestScore = score; bestRate = rate; best.seed = seed; }
   }
   if (!best) throw new Error('no level for ' + (idx + 1));
-  report += `L${idx + 1}: ${best.w}x${best.h} cars=${best.cars.length} riders=${best.riders.length} layers=${best.layers} tarps=${best.cars.filter(c => c.tarp).length} greedyJam=${bestRate.toFixed(2)} (target ${target}) seed=${best.seed}\n`;
-  delete best.layers; delete best.seed;
+  report += `L${idx + 1}: ${best.w}x${best.h} cars=${best.cars.length} riders=${best.riders.length} layers=${best.layers} tarps=${best.cars.filter(c => c.tarp).length} bays=${best.bays} greedyJam=${bestRate.toFixed(2)} (target ${target}) nodes=${best.nodes} seed=${best.seed}\n`;
+  delete best.layers; delete best.seed; delete best.nodes;
   levels.push(best);
 });
 const compact = levels.map(l => ({ w: l.w, h: l.h, bays: l.bays, cars: l.cars.map(c => [c.x, c.y, c.len, c.dir, c.c, c.tarp ? 1 : 0]), riders: l.riders }));
