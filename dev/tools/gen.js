@@ -48,26 +48,26 @@ const PLAN = [
   [7, 9, 22, 6, 5, 0.4, 0.5, 0.8],
   // Lots 31-50 (added Dec 9): denser lots, more tarps, the greedy player jams more often,
   // and from lot 41 the curb has only four spots (ninth value = bays).
-  [7, 9, 22, 6, 5, 0.4, 0.5, 0.82],
-  [7, 9, 22, 6, 5, 0.45, 0.55, 0.83],
-  [7, 9, 23, 6, 5, 0.4, 0.55, 0.84],
-  [7, 9, 23, 6, 5, 0.45, 0.55, 0.85],
-  [7, 9, 23, 6, 5, 0.45, 0.6, 0.86],
-  [7, 9, 23, 6, 5, 0.45, 0.6, 0.87],
-  [7, 9, 24, 6, 5, 0.4, 0.6, 0.88],
-  [7, 9, 24, 6, 5, 0.45, 0.65, 0.89],
-  [7, 9, 24, 6, 5, 0.45, 0.65, 0.9],
-  [7, 9, 24, 6, 5, 0.45, 0.7, 0.9],
-  [7, 9, 18, 5, 4, 0.4, 0.5, 0.8, 4],
-  [7, 9, 19, 5, 4, 0.4, 0.55, 0.82, 4],
-  [7, 9, 20, 6, 4, 0.4, 0.55, 0.84, 4],
-  [7, 9, 20, 6, 4, 0.45, 0.6, 0.86, 4],
-  [7, 9, 21, 6, 4, 0.45, 0.6, 0.87, 4],
-  [7, 9, 21, 6, 4, 0.45, 0.6, 0.88, 4],
-  [7, 9, 22, 6, 4, 0.45, 0.65, 0.89, 4],
-  [7, 9, 22, 6, 4, 0.45, 0.65, 0.9, 4],
-  [7, 9, 23, 6, 4, 0.45, 0.7, 0.91, 4],
-  [7, 9, 23, 6, 4, 0.45, 0.7, 0.92, 4]
+  [7, 9, 22, 6, 5, 0.4, 0.45, 0.82],
+  [7, 9, 22, 6, 5, 0.45, 0.45, 0.83],
+  [7, 9, 23, 6, 5, 0.4, 0.47, 0.84],
+  [7, 9, 23, 6, 5, 0.45, 0.47, 0.85],
+  [7, 9, 23, 6, 5, 0.45, 0.5, 0.86],
+  [7, 9, 23, 6, 5, 0.45, 0.5, 0.87],
+  [7, 9, 24, 6, 5, 0.4, 0.5, 0.88],
+  [7, 9, 24, 6, 5, 0.45, 0.52, 0.89],
+  [7, 9, 24, 6, 5, 0.45, 0.53, 0.9],
+  [7, 9, 24, 6, 5, 0.45, 0.55, 0.9],
+  [7, 9, 18, 5, 4, 0.4, 0.42, 0.8, 4],
+  [7, 9, 19, 5, 4, 0.4, 0.44, 0.82, 4],
+  [7, 9, 20, 6, 4, 0.4, 0.45, 0.84, 4],
+  [7, 9, 20, 6, 4, 0.45, 0.46, 0.86, 4],
+  [7, 9, 21, 6, 4, 0.45, 0.48, 0.87, 4],
+  [7, 9, 21, 6, 4, 0.45, 0.5, 0.88, 4],
+  [7, 9, 22, 6, 4, 0.45, 0.5, 0.89, 4],
+  [7, 9, 22, 6, 4, 0.45, 0.52, 0.9, 4],
+  [7, 9, 23, 6, 4, 0.45, 0.53, 0.91, 4],
+  [7, 9, 23, 6, 4, 0.45, 0.55, 0.92, 4]
 ];
 const BAYS = 5;
 // Lots already shipped stay exactly as they are, so saved stars keep pointing at the same lots.
@@ -173,7 +173,12 @@ function build(idx, seed) {
   // tarps: only on cars that start blocked, so each one is a surprise you uncover
   if (tarp) {
     const occ = C.occGrid(lvl, cars.map(() => false));
-    cars.forEach((c, i) => { if (C.blocker(lvl, occ, i) !== -1 && r() < tarp * 1.6) c.tarp = 1; });
+    if (idx < 30) cars.forEach((c, i) => { if (C.blocker(lvl, occ, i) !== -1 && r() < tarp * 1.6) c.tarp = 1; });
+    else {
+      // lots 31+: tarp a set share of all cars (about what lot 30 has), never more than are blocked
+      const blocked = shuffle(r, cars.map((_, i) => i).filter(i => C.blocker(lvl, occ, i) !== -1));
+      blocked.slice(0, Math.round(tarp * cars.length)).forEach(i => { cars[i].tarp = 1; });
+    }
   }
   const sol = C.solve(lvl, C.initState(lvl), 400000);
   if (!sol.solution) return null;
