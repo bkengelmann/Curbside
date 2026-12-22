@@ -1,6 +1,6 @@
 // Plays every level through the real page (site/index.html) in jsdom by tapping car elements,
 // then checks undo, hint, bump, jam, saved progress and resume. Run: node test/ui.js
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const C = require('../src/core.js');
@@ -10,12 +10,13 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL', m); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function page(storage) {
+function page(storage, userAgent) {
   const vc = new VirtualConsole(); const errors = [];
   vc.on('jsdomError', e => errors.push(e.message));
   vc.on('error', e => errors.push(String(e)));
   const dom = new JSDOM(html, {
     url: 'https://example.test/Curbside/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    ...(userAgent ? { resources: new ResourceLoader({ userAgent }) } : {}),
     beforeParse(w) { for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, v); }
   });
   const w = dom.window, d = w.document, T = w.__curbTest;
@@ -165,7 +166,51 @@ function page(storage) {
   ok(V2.d.querySelectorAll('#curb .bay').length === 5 && /All five|nobody/.test(V2.$('#jamNote').textContent), 'lot 31 has five spots');
   // hint works from the start of every new lot
   for (let k = 30; k < NL; k++) ok(C.hint(V2.T.levels[k], C.initState(V2.T.levels[k])) !== null, `hint ready on lot ${k + 1}`);
-  ok([Q, R, S, fresh, U, V, V2].every(x => x.errors.length === 0), 'no script errors in feature checks: ' + [Q, R, S, fresh, U, V, V2].map(x => x.errors.join(' | ')).join(''));
+  // lots 51-70: dusk and night, four spots, a short view of the line
+  const W = page({ 'curbside.v1': JSON.stringify(old) });
+  Object.defineProperty(W.$('#queue'), 'clientWidth', { value: 400 });
+  W.T.startLevel(40, true);
+  ok(W.d.querySelectorAll('#queue .rider').length === 12, 'lot 41 shows a full line of riders');
+  ok(!W.d.body.classList.contains('dusk') && !W.d.body.classList.contains('night'), 'lot 41 has the daytime sky');
+  W.T.startLevel(50, true);
+  ok(W.T.levels[50].peek === 8 && W.d.querySelectorAll('#queue .rider').length === 8, 'lot 51 shows 8 riders');
+  ok(W.d.body.classList.contains('dusk'), 'lot 51 has the dusk sky');
+  ok(/Dusk: you can see 8 riders ahead/.test(W.$('#toast').textContent), 'dusk note on lot 51');
+  ok(/^\+\d+$/.test(W.$('#queue .more').textContent), 'rest of the line counted');
+  W.T.startLevel(60, true);
+  ok(W.T.levels[60].peek === 6 && W.d.querySelectorAll('#queue .rider').length === 6, 'lot 61 shows 6 riders');
+  ok(W.d.body.classList.contains('night') && !W.d.body.classList.contains('dusk'), 'lot 61 has the night sky');
+  ok(/Night shift: you can see 6 riders ahead/.test(W.$('#toast').textContent), 'night note on lot 61');
+  ok(W.T.levels.slice(50).every(l => l.bays === 4), 'lots 51-70 have four spots');
+  W.click('#gBack');
+  ok(!W.d.body.classList.contains('night'), 'sky back to day on the lot picker');
+  const heads = [...W.d.querySelectorAll('.lv-head b')].map(b => b.textContent);
+  ok(heads.join('|') === 'Golden hour|Rush hour|Tight curb|Dusk|Night shift', 'lot picker sections: ' + heads.join('|'));
+  ok(W.d.querySelectorAll('.lvl').length === NL, 'lot picker lists every lot');
+  // a player with all 50 earlier lots cleared gets lot 51 next
+  const old50 = { stars: {}, sound: true, seenHelp: true, cur: null };
+  for (let k = 0; k < 50; k++) old50.stars[k] = 3;
+  const X = page({ 'curbside.v1': JSON.stringify(old50) });
+  X.click('#btnPlay');
+  ok(X.$('#lotName').textContent === 'Lot 51', 'Play goes to lot 51 after lot 50');
+  // iPhone: haptic switches sit on cars and buttons, and taps still work through them
+  const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+  const Y = page({ 'curbside.v1': JSON.stringify(old50) }, IOS);
+  Y.T.startLevel(1, true);
+  const cars = [...Y.d.querySelectorAll('.car')];
+  ok(cars.length && cars.every(c => c.querySelector(':scope > [data-haptic-trigger]')), 'every car has a haptic switch on iPhone');
+  ok(Y.$('#tUndo > [data-haptic-trigger]') && Y.$('#tHint > [data-haptic-trigger]'), 'tool buttons have haptic switches');
+  const ly = Y.T.levels[1], sy = C.solve(ly, C.initState(ly)).solution;
+  const tapLabel = async i => { Y.$(`.car[data-i="${i}"] > [data-haptic-trigger]`).dispatchEvent(new Y.w.MouseEvent('pointerdown', { bubbles: true, cancelable: true })); await Y.idle(); };
+  await tapLabel(sy[0]); await tapLabel(sy[1]);
+  ok(Y.T.state.removed[sy[0]] && Y.T.state.removed[sy[1]], 'tapping through the haptic switch moves cars');
+  Y.$('#tUndo > [data-haptic-trigger]').dispatchEvent(new Y.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  ok(Y.T.state.removed[sy[0]] && !Y.T.state.removed[sy[1]], 'one tap on Undo undoes exactly one move');
+  Y.T.startLevel(1, true);
+  for (const k of sy) await tapLabel(k);
+  ok(Y.T.state.status === 'win' && Y.on('vWin'), 'lot 2 won on iPhone through haptic switches');
+  ok(!page().d.querySelector('[data-haptic-trigger]'), 'no haptic switches off iPhone');
+  ok([Q, R, S, fresh, U, V, V2, W, X, Y].every(x => x.errors.length === 0), 'no script errors in feature checks: ' + [Q, R, S, fresh, U, V, V2, W, X, Y].map(x => x.errors.join(' | ')).join(''));
 
   console.log(`${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

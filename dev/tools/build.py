@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Builds site/index.html (the Home Screen app) from src/."""
+"""Builds index.html (the Home Screen app) from src/."""
 import pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 app = (root / 'src/app.html').read_text()
 app = app.replace('/*CORE*/', (root / 'src/core.js').read_text())
 app = app.replace('/*LEVELS*/', (root / 'src/levels.js').read_text())
+# open-source helpers, inlined so the game works offline (licenses in their headers)
+for tag, f in (('/*CONFETTI*/', 'vendor/confetti.browser.js'), ('/*HAPTICS*/', 'vendor/ios-haptics.js')):
+    app = app.replace(tag, (root / f).read_text())
+# launch opener (plays once per visit; added Dec 18)
+opener = root / 'src/opener.html'
+if opener.exists():
+    app = app.replace('<body>\n', '<body>\n' + opener.read_text(), 1)
 pwa = '''<meta name="theme-color" content="#f5c38c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">

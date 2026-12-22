@@ -56,6 +56,10 @@
   .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
   .icon-btn svg { width: 22px; height: 22px; }
   .grid-levels { width: 100%; max-width: 420px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow-y: auto; padding: 6px 4px 20px; }
+  .lv-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 2px 0; border-bottom: 2px solid rgba(44, 36, 33, .18); }
+  .lv-head:first-child { padding-top: 0; }
+  .lv-head b { font-family: var(--display); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
+  .lv-head span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: right; }
   .lvl {
     aspect-ratio: 1 / 1.08; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -106,6 +110,14 @@
     box-shadow: 0 0 0 2px var(--concrete-edge), 0 10px 18px rgba(60, 30, 10, .25); overflow: hidden; touch-action: none;
   }
   .lot .lines { position: absolute; inset: 0; }
+  /* Dusk and night lots (51-70) */
+  body.dusk { background: linear-gradient(180deg, #eea17c 0%, #c97f86 26%, #8a6584 58%, #5a4b6c 100%); }
+  body.night { background: linear-gradient(180deg, #2d3152 0%, #222540 55%, #181a2d 100%); }
+  body.night .hud .lotname { color: var(--paper); }
+  body.night .hud .sub { color: #b9b2cc; }
+  body.dusk .lot { background: radial-gradient(circle at 18% 12%, rgba(255, 200, 140, .14), transparent 45%), #35302f; }
+  body.night .lot { background: radial-gradient(circle at 20% 14%, rgba(255, 214, 140, .24), transparent 34%), radial-gradient(circle at 84% 72%, rgba(255, 214, 140, .18), transparent 38%), #29252a; border-color: #b9ab92; }
+  .queue .more.dark { opacity: .9; letter-spacing: .02em; }
   .car { position: absolute; transition: transform .28s ease-in; will-change: transform; }
   .car svg { width: 100%; height: 100%; display: block; }
   .car.bump { transition: transform .12s ease-out; }
@@ -245,11 +257,18 @@
     <div><b>3</b><span>Small cars take 4 riders, wagons take 6. A full car drives off and frees its spot.</span></div>
     <div><b>4</b><span>There are five spots, only four from lot 41 on. If they all fill up and the next rider has no car, the lot jams.</span></div>
     <div><b>5</b><span>Later lots have cars under a tarp. You see the color once its lane is clear.</span></div>
+    <div><b>6</b><span>After dark, from lot 51, you can only see the first few riders in line.</span></div>
   </div>
   <p class="small">Three stars for a clean run. Undo costs a star, a hint costs two.</p>
   <button class="big-btn alt" id="helpOk">Got it</button>
 </div></div>
 
+<script>
+/*CONFETTI*/
+</script>
+<script>
+/*HAPTICS*/
+</script>
 <script>
 /*CORE*/
 </script>
@@ -261,6 +280,15 @@
   'use strict';
   const C = window.CurbCore;
   const LV = CURB_LEVELS;
+  // Groups in the lot picker; dusk and night lots also change the sky.
+  const SECTIONS = [
+    { from: 0, name: 'Golden hour', note: 'Lots 1 to 30' },
+    { from: 30, name: 'Rush hour', note: 'Packed lots' },
+    { from: 40, name: 'Tight curb', note: 'Four spots' },
+    { from: 50, name: 'Dusk', note: 'Four spots, short view', mood: 'dusk' },
+    { from: 60, name: 'Night shift', note: 'Four spots, shorter view', mood: 'night' }
+  ].filter(x => x.from < LV.length);
+  const sectionOf = i => SECTIONS.filter(x => x.from <= i).pop();
   const $ = id => document.getElementById(id);
   const COLORS = ['#d6453d', '#3aa98f', '#e2a92b', '#3f86cf', '#8d62bf', '#ec7a2e'];
   const DARK = ['#9c2c26', '#24786a', '#a8781a', '#2a5f98', '#603f8c', '#b0531b'];
@@ -365,11 +393,14 @@
   }
 
   // ---------- Screens ----------
-  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (id !== 'game') setMood(''); }
+  function setMood(m) { document.body.classList.toggle('dusk', m === 'dusk'); document.body.classList.toggle('night', m === 'night'); }
+  // Tap feel on iPhone (iOS 18+) through the open-source ios-haptics helper; does nothing elsewhere.
+  function haptic(el) { try { if (el && window.iosHaptics) window.iosHaptics.hapticTrigger(el); } catch (e) {} }
   function veil(id, on) { $(id).classList.toggle('on', on); }
   let toastTimer;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1900); }
-  function refreshSound() { $('btnSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off'); $('gSound').innerHTML = soundIcon(); }
+  function refreshSound() { $('btnSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off'); $('gSound').innerHTML = soundIcon(); haptic($('btnSound')); haptic($('gSound')); }
   function toggleSound() { save.sound = !save.sound; persist(); refreshSound(); if (save.sound) sfx.tap(); }
 
   function buildLevels() {
@@ -377,11 +408,14 @@
     const next = firstOpen();
     let total = 0;
     LV.forEach((_, i) => {
+      const sec = SECTIONS.find(x => x.from === i);
+      if (sec) { const h = document.createElement('div'); h.className = 'lv-head'; h.innerHTML = `<b>${sec.name}</b><span>${sec.note}</span>`; g.appendChild(h); }
       const b = document.createElement('button');
       const st = save.stars[i] || 0; total += st;
       b.className = 'lvl' + (st ? ' done' : '') + (!unlocked(i) ? ' locked' : '') + (i === next && !st ? ' next' : '');
       b.innerHTML = `${i + 1}<span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`;
       b.addEventListener('click', () => { if (unlocked(i)) startLevel(i); else toast('Clear lot ' + i + ' first'); });
+      haptic(b);
       g.appendChild(b);
     });
     $('progressNote').textContent = `${total} of ${LV.length * 3} stars`;
@@ -404,11 +438,13 @@
     }
     D = C.cloneState(state); busy = false; pending = [];
     show('game'); veil('vWin', false); veil('vJam', false);
+    setMood(sectionOf(i).mood || '');
     $('lotName').textContent = 'Lot ' + (i + 1);
     renderCurb(); renderQueue(); layout(); renderLot();
     saveCur();
     if (i === 0 && !save.seenHelp) { save.seenHelp = true; persist(); veil('vHelp', true); }
     else if (level.bays < 5 && !beaten(i) && !(LV[i - 1] && LV[i - 1].bays < 5)) toast('Tight curb: only ' + level.bays + ' spots here');
+    else if (level.peek && !beaten(i) && sectionOf(i).from === i) toast((sectionOf(i).mood === 'night' ? 'Night shift' : 'Dusk') + ': you can see ' + level.peek + ' riders ahead');
   }
   function saveCur() {
     save.cur = state && state.status === 'play' ? { li, state, hist: hist.slice(-80), usedUndo, usedHint } : null;
@@ -463,6 +499,7 @@
       el.dataset.tarp = isTarped(i, occ) ? '1' : '0';
       el.innerHTML = carSVG(car, { tarp: el.dataset.tarp === '1' });
       lot.appendChild(el);
+      haptic(el);
       return el;
     });
   }
@@ -473,7 +510,7 @@
       const t = isTarped(i, occ) ? '1' : '0';
       if (t !== el.dataset.tarp) {
         el.dataset.tarp = t;
-        el.innerHTML = carSVG(level.cars[i], { tarp: t === '1' });
+        el.innerHTML = carSVG(level.cars[i], { tarp: t === '1' }); haptic(el);
         if (animate && t === '0') el.firstChild.classList.add('reveal');
       }
     });
@@ -505,7 +542,7 @@
   function renderQueue() {
     const q = $('queue');
     q.querySelectorAll('.rider, .more').forEach(n => n.remove());
-    const room = Math.max(4, Math.floor((q.clientWidth - 48 - 34) / 25)) || 12;
+    const room = Math.min(level.peek || 99, Math.max(4, Math.floor((q.clientWidth - 48 - 34) / 25)) || 12);
     const rest = level.riders.slice(D.qi);
     let html = '';
     for (let j = 0; j < Math.min(room, rest.length); j++) html += riderSVG(+rest[j]);
@@ -594,6 +631,20 @@
       : stars === 3 ? 'Clean run. Every rider got a ride.' : stars === 2 ? 'Cleared with an undo or two.' : 'Cleared with a hint.';
     $('winNext').style.display = last ? 'none' : '';
     veil('vWin', true);
+    celebrate(stars);
+  }
+  // Win burst through the open-source canvas-confetti library, in the cars' own colors.
+  function celebrate(stars) {
+    if (T.fast || !window.confetti) return;
+    try {
+      const colors = ['#d6453d', '#3aa98f', '#e2a92b', '#3f86cf', '#8d62bf', '#ec7a2e'];
+      const base = { colors, disableForReducedMotion: true, zIndex: 40, ticks: 160, scalar: .9, shapes: ['square', 'circle'] };
+      window.confetti({ ...base, particleCount: 40 + stars * 25, spread: 70, startVelocity: 42, origin: { x: .5, y: .62 } });
+      if (stars === 3) setTimeout(() => {
+        window.confetti({ ...base, particleCount: 30, angle: 60, spread: 55, origin: { x: 0, y: .75 }, shapes: ['star'] });
+        window.confetti({ ...base, particleCount: 30, angle: 120, spread: 55, origin: { x: 1, y: .75 }, shapes: ['star'] });
+      }, 220);
+    } catch (e) {}
   }
 
   function undo() {
@@ -655,6 +706,7 @@
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
   refreshSound();
+  document.querySelectorAll('button.tool, button.big-btn, button.chip-btn, button.icon-btn').forEach(haptic);
   // Open a lot straight from the address, e.g. .../Curbside/#lot=12
   const m = /lot=(\d+)/.exec(location.hash || '');
   if (m && LV[+m[1] - 1]) startLevel(+m[1] - 1);
