@@ -176,7 +176,7 @@ function page(storage, userAgent) {
   ok(W.T.levels[50].peek === 8 && W.d.querySelectorAll('#queue .rider').length === 8, 'lot 51 shows 8 riders');
   ok(W.d.body.classList.contains('dusk'), 'lot 51 has the dusk sky');
   ok(/Dusk: you can see 8 riders ahead/.test(W.$('#toast').textContent), 'dusk note on lot 51');
-  ok(/^\+\d+$/.test(W.$('#queue .more').textContent), 'rest of the line counted');
+  ok(/^\+\d+ in the dark$/.test(W.$('#queue .more').textContent), 'rest of the line counted');
   W.T.startLevel(60, true);
   ok(W.T.levels[60].peek === 6 && W.d.querySelectorAll('#queue .rider').length === 6, 'lot 61 shows 6 riders');
   ok(W.d.body.classList.contains('night') && !W.d.body.classList.contains('dusk'), 'lot 61 has the night sky');

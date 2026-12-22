@@ -124,7 +124,7 @@
   body.night .hud .sub { color: #b9b2cc; }
   body.dusk .lot { background: radial-gradient(circle at 18% 12%, rgba(255, 200, 140, .14), transparent 45%), #35302f; }
   body.night .lot { background: radial-gradient(circle at 20% 14%, rgba(255, 214, 140, .24), transparent 34%), radial-gradient(circle at 84% 72%, rgba(255, 214, 140, .18), transparent 38%), #29252a; border-color: #b9ab92; }
-  .queue .more.dark { opacity: .9; letter-spacing: .02em; }
+  .queue .more.dark { color: var(--paper); background: var(--ink); border-radius: 999px; padding: 3px 9px; letter-spacing: .03em; }
   .car { position: absolute; transition: transform .28s ease-in; will-change: transform; }
   .car svg { width: 100%; height: 100%; display: block; }
   .car.bump { transition: transform .12s ease-out; }
@@ -1660,7 +1660,7 @@ if (typeof module === 'object' && module.exports) module.exports = CURB_LEVELS;
     const rest = level.riders.slice(D.qi);
     let html = '';
     for (let j = 0; j < Math.min(room, rest.length); j++) html += riderSVG(+rest[j]);
-    if (rest.length > room) html += `<span class="more">+${rest.length - room}</span>`;
+    if (rest.length > room) html += level.peek ? `<span class="more dark">+${rest.length - room} in the dark</span>` : `<span class="more">+${rest.length - room}</span>`;
     q.insertAdjacentHTML('beforeend', html);
     const n = rest.length;
     $('lotSub').textContent = n ? `${n} rider${n === 1 ? '' : 's'} waiting` : 'everyone has a ride';
